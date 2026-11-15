@@ -169,7 +169,10 @@ const (
 
 type faninFailNode struct{}
 
-func (faninFailNode) Execute(context.Context) error {
+func (faninFailNode) Execute(ctx context.Context) error {
+	if err := Set(ctx, faninFailNodeID, "a", 1); err != nil {
+		return err
+	}
 	return errors.New("fanin fail node")
 }
 
@@ -236,7 +239,8 @@ func faninConfigs(firstNodeID string) map[string]*NodeConfig {
 			NextNodeIDs: []string{firstNodeID, faninSleepNodeID, faninWaitNodeID},
 		},
 		firstNodeID: {
-			NextNodeIDs: []string{faninSumNodeID},
+			NextNodeIDs:     []string{faninSumNodeID},
+			ContinueOnError: firstNodeID == faninFailNodeID,
 		},
 		faninSleepNodeID: {
 			NextNodeIDs: []string{faninSumNodeID},
@@ -310,19 +314,17 @@ func startFaninWorkflow(t *testing.T, name string, firstNodeID string, firstNode
 	return w, store, ctx, cancel, run
 }
 
-func TestMemoryStoreWorkflowFanInBlockedByFailure(t *testing.T) {
-	_, store, ctx, cancel, run := startFaninWorkflow(t, "fanin-blocked", faninFailNodeID, faninFailNode{})
+func TestMemoryStoreWorkflowFanInContinueOnError(t *testing.T) {
+	_, store, ctx, cancel, run := startFaninWorkflow(t, "fanin-continue-on-error", faninFailNodeID, faninFailNode{})
 	defer cancel()
 
 	deadline := time.After(12 * time.Second)
-	predecessorsDone := false
-	stableRounds := 0
 	for {
 		select {
 		case <-ctx.Done():
-			t.Fatalf("timed out waiting for fan-in predecessors: %v", ctx.Err())
+			t.Fatalf("timed out waiting for fan-in continue-on-error: %v", ctx.Err())
 		case <-deadline:
-			t.Fatal("timed out waiting for fan-in blocked assertion")
+			t.Fatal("timed out waiting for fan-in continue-on-error to complete")
 		default:
 		}
 
@@ -336,24 +338,30 @@ func TestMemoryStoreWorkflowFanInBlockedByFailure(t *testing.T) {
 		waitExec := model.NodeExecutions[faninWaitNodeID]
 		sumExec := model.NodeExecutions[faninSumNodeID]
 
-		if failExec.Status == NodeStatusFailed &&
-			sleepExec.Status == NodeStatusCompleted &&
-			waitExec.Status == NodeStatusCompleted {
-			predecessorsDone = true
-			if sumExec.Status != NodeStatusPending {
-				t.Fatalf("sum status = %q, want %q while a predecessor failed", sumExec.Status, NodeStatusPending)
+		if sumExec.Status == NodeStatusFailed {
+			t.Fatalf("sum node failed: %v (executions=%+v)", sumExec.Err, model.NodeExecutions)
+		}
+		if failExec.Status == NodeStatusFailed {
+			t.Fatalf("fail node status = %q, want %q with ContinueOnError", failExec.Status, NodeStatusCompleted)
+		}
+		if sumExec.Status == NodeStatusCompleted {
+			t.Logf("NodeExecutions continue-on-error: %+v", model.NodeExecutions)
+			if failExec.Status != NodeStatusCompleted {
+				t.Fatalf("fail node status = %q, want %q", failExec.Status, NodeStatusCompleted)
 			}
-			if sumExec.ReadyInDegree != 2 {
-				t.Fatalf("sum ReadyInDegree = %d, want 2", sumExec.ReadyInDegree)
+			if failExec.Err == nil {
+				t.Fatal("fail node Err = nil, want non-nil error preserved under ContinueOnError")
 			}
-			stableRounds++
-			if stableRounds >= 5 {
-				t.Logf("NodeExecutions blocked: %+v", model.NodeExecutions)
-				return
+			if sleepExec.Status != NodeStatusCompleted {
+				t.Fatalf("sleep node status = %q, want %q", sleepExec.Status, NodeStatusCompleted)
 			}
-		} else if predecessorsDone {
-			t.Fatalf("predecessors left expected terminal state: fail=%q sleep=%q wait=%q",
-				failExec.Status, sleepExec.Status, waitExec.Status)
+			if waitExec.Status != NodeStatusCompleted {
+				t.Fatalf("wait node status = %q, want %q", waitExec.Status, NodeStatusCompleted)
+			}
+			if sumExec.Err != nil {
+				t.Fatalf("sum node error: %v", sumExec.Err)
+			}
+			return
 		}
 
 		time.Sleep(50 * time.Millisecond)

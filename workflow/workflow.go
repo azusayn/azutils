@@ -31,9 +31,10 @@ type WorkflowEvent struct {
 type NodeInputConfig map[string]string
 
 type NodeConfig struct {
-	Inputs      NodeInputConfig
-	InDegree    int
-	NextNodeIDs []string
+	Inputs          NodeInputConfig
+	InDegree        int
+	NextNodeIDs     []string
+	ContinueOnError bool
 }
 
 type Workflow struct {
@@ -483,6 +484,16 @@ func (w *Workflow) execute(ctx context.Context, workflowRun *WorkflowRun, nodeID
 	}
 
 	switch nodeStatus {
+	case NodeStatusFailed:
+		config, ok := w.nodeConfigs[nodeID]
+		if !ok {
+			return NodeStatusPending, fmt.Errorf("failed to find config for %q", nodeID)
+		}
+		if config.ContinueOnError {
+			slog.WarnContext(ctx, "node exection failed but allowed to continue", slog.Any("err", execErr), slog.Any("node_id", nodeID))
+			nodeStatus = NodeStatusCompleted
+		}
+
 	case NodeStatusPause:
 		if err := w.handleNodeStatusPause(ctx, workflowRun, nodeID, eventID); err != nil {
 			return nodeStatus, err
@@ -491,8 +502,7 @@ func (w *Workflow) execute(ctx context.Context, workflowRun *WorkflowRun, nodeID
 	case NodeStatusPending:
 		nodeStatus = NodeStatusCompleted
 
-	case NodeStatusFailed,
-		NodeStatusSkipped:
+	case NodeStatusSkipped:
 
 	default:
 		return nodeStatus, fmt.Errorf("node %q entered invalid status %q", nodeID, nodeStatus)

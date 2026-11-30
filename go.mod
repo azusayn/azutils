@@ -14,6 +14,8 @@ require (
 	github.com/revrost/go-openrouter v1.5.0
 	github.com/rivo/uniseg v0.4.7
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
+	go.opentelemetry.io/otel v1.29.0
+	go.opentelemetry.io/otel/trace v1.29.0
 	golang.org/x/sync v0.23.0
 	google.golang.org/genai v1.57.0
 )

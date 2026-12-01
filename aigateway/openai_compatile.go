@@ -28,30 +28,18 @@ func attempt(maxAttempts int, fn func() error) error {
 	return merr
 }
 
-type OpenAICompatileClient struct {
-	Chat      ChatService
-	Embedding EmbeddingService
-
+type OpenAICompatileService struct {
 	sdk openai.Client
 }
 
-func NewOpenAICompatileClient(provider Provider) *OpenAICompatileClient {
+func NewOpenAICompatileService(provider Provider) *OpenAICompatileService {
 	opts := []option.RequestOption{option.WithAPIKey(provider.GetAPIKey())}
 	if baseURL := provider.GetBaseURL(); baseURL != "" {
 		opts = append(opts, option.WithBaseURL(baseURL))
 	}
-	client := &OpenAICompatileClient{
+	return &OpenAICompatileService{
 		sdk: openai.NewClient(opts...),
 	}
-
-	client.Chat = &openaiCompatileChat{client: client}
-	client.Embedding = &openaiCompatileEmbedding{client: client}
-
-	return client
-}
-
-type openaiCompatileChat struct {
-	client *OpenAICompatileClient
 }
 
 type openaiChatParams struct {
@@ -61,7 +49,7 @@ type openaiChatParams struct {
 	checkSchema      bool
 }
 
-func (c *openaiCompatileChat) Create(ctx context.Context, req CreateChatRequest, opts ...CreateChatOption) (*ChatResponse, error) {
+func (s *OpenAICompatileService) CreateChat(ctx context.Context, req CreateChatRequest, opts ...CreateChatOption) (*ChatResponse, error) {
 	params, err := buildChatParams(req, opts)
 	if err != nil {
 		return nil, err
@@ -69,7 +57,7 @@ func (c *openaiCompatileChat) Create(ctx context.Context, req CreateChatRequest,
 
 	var resp *openai.ChatCompletion
 	createChatCompletion := func() error {
-		v, err := c.client.sdk.Chat.Completions.New(ctx, params.completionParams)
+		v, err := s.sdk.Chat.Completions.New(ctx, params.completionParams)
 		if err != nil {
 			return err
 		}
@@ -109,13 +97,13 @@ func (c *openaiCompatileChat) Create(ctx context.Context, req CreateChatRequest,
 	}, nil
 }
 
-func (c *openaiCompatileChat) CreateStream(ctx context.Context, req CreateChatRequest, opts ...CreateStreamOption) (<-chan *ChatResponse, error) {
+func (s *OpenAICompatileService) CreateChatStream(ctx context.Context, req CreateChatRequest, opts ...CreateStreamOption) (<-chan *ChatResponse, error) {
 	params, err := buildStreamParams(req, opts)
 	if err != nil {
 		return nil, err
 	}
 
-	stream := c.client.sdk.Chat.Completions.NewStreaming(ctx, params.completionParams)
+	stream := s.sdk.Chat.Completions.NewStreaming(ctx, params.completionParams)
 	respCh := make(chan *ChatResponse)
 
 	go func() {
@@ -154,17 +142,17 @@ func (c *openaiCompatileChat) CreateStream(ctx context.Context, req CreateChatRe
 	return respCh, nil
 }
 
-func buildChatParams(req CreateChatRequest, opts []CreateChatOption) (openaiChatParams, error) {
+func buildChatParams(req CreateChatRequest, opts []CreateChatOption) (*openaiChatParams, error) {
 	messages := make([]openai.ChatCompletionMessageParamUnion, 0, len(req.Messages))
 	for _, message := range req.Messages {
 		param, err := buildChatMessage(message)
 		if err != nil {
-			return openaiChatParams{}, err
+			return nil, err
 		}
 		messages = append(messages, param)
 	}
 
-	params := openaiChatParams{
+	params := &openaiChatParams{
 		completionParams: openai.ChatCompletionNewParams{
 			Model:    shared.ChatModel(req.Model),
 			Messages: messages,
@@ -176,32 +164,32 @@ func buildChatParams(req CreateChatRequest, opts []CreateChatOption) (openaiChat
 		case CreateChatOptionTypeTemperature:
 			value, ok := opt.Value.(float64)
 			if !ok {
-				return openaiChatParams{}, fmt.Errorf("chat option temperature requires a float64")
+				return nil, fmt.Errorf("chat option temperature requires a float64")
 			}
 			params.completionParams.Temperature = openai.Float(value)
 
 		case CreateChatOptionTypeMaxTokens:
 			value, ok := opt.Value.(int)
 			if !ok {
-				return openaiChatParams{}, fmt.Errorf("chat option max_tokens requires an int")
+				return nil, fmt.Errorf("chat option max_tokens requires an int")
 			}
 			params.completionParams.MaxTokens = openai.Int(int64(value))
 
 		case CreateChatOptionTypeMaxAttempts:
 			value, ok := opt.Value.(int)
 			if !ok {
-				return openaiChatParams{}, fmt.Errorf("chat option max_attempts requires an int")
+				return nil, fmt.Errorf("chat option max_attempts requires an int")
 			}
 			params.attempts = value
 
 		case CreateChatOptionTypeResponseFormat:
 			schema, ok := opt.Value.(*ResponseSchema)
 			if !ok || schema == nil {
-				return openaiChatParams{}, fmt.Errorf("chat option schema requires a response schema")
+				return nil, fmt.Errorf("chat option schema requires a response schema")
 			}
 			compiled, err := compileResponseSchema(schema.Schema)
 			if err != nil {
-				return openaiChatParams{}, fmt.Errorf("chat option schema is invalid: %w", err)
+				return nil, fmt.Errorf("chat option schema is invalid: %w", err)
 			}
 			params.schema = compiled
 			params.checkSchema = true
@@ -210,7 +198,7 @@ func buildChatParams(req CreateChatRequest, opts []CreateChatOption) (openaiChat
 		case CreateChatOptionTypeTools:
 			tools, ok := opt.Value.([]Tool)
 			if !ok {
-				return openaiChatParams{}, fmt.Errorf("chat option tools requires a tool list")
+				return nil, fmt.Errorf("chat option tools requires a tool list")
 			}
 			converted := make([]openai.ChatCompletionToolUnionParam, 0, len(tools))
 			for _, tool := range tools {
@@ -221,7 +209,7 @@ func buildChatParams(req CreateChatRequest, opts []CreateChatOption) (openaiChat
 				if len(tool.Parameters) > 0 {
 					var parameters shared.FunctionParameters
 					if err := json.Unmarshal(tool.Parameters, &parameters); err != nil {
-						return openaiChatParams{}, fmt.Errorf("chat tool parameters are invalid: %w", err)
+						return nil, fmt.Errorf("chat tool parameters are invalid: %w", err)
 					}
 					function.Parameters = parameters
 				}
@@ -230,7 +218,7 @@ func buildChatParams(req CreateChatRequest, opts []CreateChatOption) (openaiChat
 			params.completionParams.Tools = converted
 
 		default:
-			return openaiChatParams{}, fmt.Errorf("chat option %s is not supported", opt.Type)
+			return nil, fmt.Errorf("chat option %s is not supported", opt.Type)
 		}
 	}
 	return params, nil
@@ -240,17 +228,17 @@ type openaiStreamParams struct {
 	completionParams openai.ChatCompletionNewParams
 }
 
-func buildStreamParams(req CreateChatRequest, opts []CreateStreamOption) (openaiStreamParams, error) {
+func buildStreamParams(req CreateChatRequest, opts []CreateStreamOption) (*openaiStreamParams, error) {
 	messages := make([]openai.ChatCompletionMessageParamUnion, 0, len(req.Messages))
 	for _, message := range req.Messages {
 		param, err := buildChatMessage(message)
 		if err != nil {
-			return openaiStreamParams{}, err
+			return nil, err
 		}
 		messages = append(messages, param)
 	}
 
-	params := openaiStreamParams{
+	params := &openaiStreamParams{
 		completionParams: openai.ChatCompletionNewParams{
 			Model:    shared.ChatModel(req.Model),
 			Messages: messages,
@@ -264,21 +252,21 @@ func buildStreamParams(req CreateChatRequest, opts []CreateStreamOption) (openai
 		case CreateStreamOptionTypeTemperature:
 			value, ok := opt.Value.(float64)
 			if !ok {
-				return openaiStreamParams{}, fmt.Errorf("stream option temperature requires a float64")
+				return nil, fmt.Errorf("stream option temperature requires a float64")
 			}
 			params.completionParams.Temperature = openai.Float(value)
 
 		case CreateStreamOptionTypeMaxTokens:
 			value, ok := opt.Value.(int)
 			if !ok {
-				return openaiStreamParams{}, fmt.Errorf("stream option max_tokens requires an int")
+				return nil, fmt.Errorf("stream option max_tokens requires an int")
 			}
 			params.completionParams.MaxTokens = openai.Int(int64(value))
 
 		case CreateStreamOptionTypeResponseFormat:
 			format, ok := opt.Value.(*StreamResponseFormat)
 			if !ok || format == nil {
-				return openaiStreamParams{}, fmt.Errorf("stream option schema requires a response schema")
+				return nil, fmt.Errorf("stream option schema requires a response schema")
 			}
 			jsonSchema := shared.ResponseFormatJSONSchemaJSONSchemaParam{
 				Name:   "response",
@@ -296,7 +284,7 @@ func buildStreamParams(req CreateChatRequest, opts []CreateStreamOption) (openai
 		case CreateStreamOptionTypeTools:
 			tools, ok := opt.Value.([]Tool)
 			if !ok {
-				return openaiStreamParams{}, fmt.Errorf("stream option tools requires a tool list")
+				return nil, fmt.Errorf("stream option tools requires a tool list")
 			}
 			converted := make([]openai.ChatCompletionToolUnionParam, 0, len(tools))
 			for _, tool := range tools {
@@ -307,7 +295,7 @@ func buildStreamParams(req CreateChatRequest, opts []CreateStreamOption) (openai
 				if len(tool.Parameters) > 0 {
 					var parameters shared.FunctionParameters
 					if err := json.Unmarshal(tool.Parameters, &parameters); err != nil {
-						return openaiStreamParams{}, fmt.Errorf("stream tool parameters are invalid: %w", err)
+						return nil, fmt.Errorf("stream tool parameters are invalid: %w", err)
 					}
 					function.Parameters = parameters
 				}
@@ -316,7 +304,7 @@ func buildStreamParams(req CreateChatRequest, opts []CreateStreamOption) (openai
 			params.completionParams.Tools = converted
 
 		default:
-			return openaiStreamParams{}, fmt.Errorf("stream option %s is not supported", opt.Type)
+			return nil, fmt.Errorf("stream option %s is not supported", opt.Type)
 		}
 	}
 	return params, nil
@@ -476,11 +464,7 @@ func buildChatUsage(usage openai.CompletionUsage, present bool) *CompletionUsage
 	}
 }
 
-type openaiCompatileEmbedding struct {
-	client *OpenAICompatileClient
-}
-
-func (c *openaiCompatileEmbedding) Create(ctx context.Context, req CreateEmbeddingRequest) (*EmbeddingResponse, error) {
+func (s *OpenAICompatileService) CreateEmbedding(ctx context.Context, req CreateEmbeddingRequest) (*EmbeddingResponse, error) {
 	texts := req.Input
 	if len(texts) == 0 {
 		return nil, nil
@@ -489,7 +473,6 @@ func (c *openaiCompatileEmbedding) Create(ctx context.Context, req CreateEmbeddi
 	var results []Embedding
 	var promptTokens int64
 	var totalTokens int64
-	var hasUsage bool
 	for i := 0; i < len(texts); i += maxEmbeddingBatchSize {
 		end := i + maxEmbeddingBatchSize
 		if end > len(texts) {
@@ -505,15 +488,12 @@ func (c *openaiCompatileEmbedding) Create(ctx context.Context, req CreateEmbeddi
 			EncodingFormat: openai.EmbeddingNewParamsEncodingFormatFloat,
 		}
 
-		resp, err := c.client.sdk.Embeddings.New(ctx, params)
+		resp, err := s.sdk.Embeddings.New(ctx, params)
 		if err != nil {
 			return nil, err
 		}
-		if resp.JSON.Usage.Valid() {
-			hasUsage = true
-			promptTokens += resp.Usage.PromptTokens
-			totalTokens += resp.Usage.TotalTokens
-		}
+		promptTokens += resp.Usage.PromptTokens
+		totalTokens += resp.Usage.TotalTokens
 
 		for _, d := range resp.Data {
 			vec := make([]float32, len(d.Embedding))
@@ -531,15 +511,12 @@ func (c *openaiCompatileEmbedding) Create(ctx context.Context, req CreateEmbeddi
 		return a.Index - b.Index
 	})
 
-	out := &EmbeddingResponse{
+	return &EmbeddingResponse{
 		Embeddings: results,
 		Model:      req.Model,
-	}
-	if hasUsage {
-		out.Usage = &CompletionUsage{
+		Usage: &CompletionUsage{
 			PromptTokens: promptTokens,
 			TotalTokens:  totalTokens,
-		}
-	}
-	return out, nil
+		},
+	}, nil
 }

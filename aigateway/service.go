@@ -5,9 +5,10 @@ import (
 	"encoding/json"
 )
 
-type ChatService interface {
-	Create(ctx context.Context, req CreateChatRequest, opts ...CreateChatOption) (*ChatResponse, error)
-	CreateStream(ctx context.Context, req CreateChatRequest, opts ...CreateStreamOption) (<-chan *ChatResponse, error)
+type Service interface {
+	CreateChat(ctx context.Context, req CreateChatRequest, opts ...CreateChatOption) (*ChatResponse, error)
+	CreateChatStream(ctx context.Context, req CreateChatRequest, opts ...CreateStreamOption) (<-chan *ChatResponse, error)
+	CreateEmbedding(ctx context.Context, req CreateEmbeddingRequest) (*EmbeddingResponse, error)
 }
 
 type MessagePart struct {
@@ -21,7 +22,8 @@ type Message struct {
 }
 
 type ResponseSchema struct {
-	// LocalSchemaCheck 为 true 时不向模型发送 strict 参数，仅在本地校验响应是否符合 schema；为 false 时向模型发送 strict: true，同时在本地进行校验。
+	// LocalSchemaCheck 为 true 时不向模型发送 strict 参数，仅在本地校验响应是否符合 schema；
+	// 为 false 时向模型发送 strict: true，同时在本地进行校验。
 	LocalSchemaCheck bool
 	Schema           json.RawMessage
 }
@@ -49,7 +51,8 @@ type CreateChatOption struct {
 }
 
 // WithResponseFormat 设置响应的 JSON Schema 格式。
-// localSchemaCheck 为 true 时不向模型发送 strict 参数，仅在本地校验；为 false 时向模型发送 strict: true，同时在本地进行校验。
+// localSchemaCheck 为 true 时不向模型发送 strict 参数，仅在本地校验；
+// 为 false 时向模型发送 strict: true，同时在本地进行校验。
 func WithResponseFormat(schema json.RawMessage, localSchemaCheck bool) CreateChatOption {
 	return CreateChatOption{
 		Type: CreateChatOptionTypeResponseFormat,
@@ -178,10 +181,10 @@ type CompletionUsage struct {
 type ChatResponse struct {
 	Choices []Choice
 	Model   string
-	// `ChatResponse.Usage` 定义为 `*Usage`，以便在模型服务商返回 Token 用量时由 API 直接暴露，使调用方无需深入 `Raw` 自行查找相关字段。
+	// `ChatResponse.Usage` 定义为 `*Usage`，以便在模型服务商返回 Token 用量时由 API 直接暴露，
+	// 使调用方无需深入 `Raw` 自行查找相关字段。
 	Usage *CompletionUsage
-	// `Raw` 类型为 `json.RawMessage`，保存当前 API 未做解析的原始响应体，
-	// 以适应复杂多变的厂商参数。
+	// `Raw` 类型为 `json.RawMessage`，保存当前 API 未做解析的原始响应体，以适应复杂多变的厂商参数。
 	Raw json.RawMessage
 }
 
@@ -192,10 +195,6 @@ type Choice struct {
 type ChoiceMessage struct {
 	Content *string
 	Role    string
-}
-
-type EmbeddingService interface {
-	Create(ctx context.Context, req CreateEmbeddingRequest) (*EmbeddingResponse, error)
 }
 
 type CreateEmbeddingRequest struct {

@@ -14,14 +14,11 @@ import (
 	"google.golang.org/genai"
 )
 
-type GenaiClient struct {
-	Chat      ChatService
-	Embedding EmbeddingService
-
+type GenaiService struct {
 	sdk *genai.Client
 }
 
-func NewGenaiClient(ctx context.Context, provider Provider) (*GenaiClient, error) {
+func NewGenaiService(ctx context.Context, provider Provider) (*GenaiService, error) {
 	config := &genai.ClientConfig{
 		Backend: genai.BackendGeminiAPI,
 		APIKey:  provider.GetAPIKey(),
@@ -33,18 +30,10 @@ func NewGenaiClient(ctx context.Context, provider Provider) (*GenaiClient, error
 	if err != nil {
 		return nil, err
 	}
-
-	client := &GenaiClient{sdk: sdk}
-	client.Chat = &genaiChat{client: client}
-	client.Embedding = &genaiEmbedding{}
-	return client, nil
+	return &GenaiService{sdk: sdk}, nil
 }
 
-type genaiChat struct {
-	client *GenaiClient
-}
-
-func (c *genaiChat) Create(ctx context.Context, req CreateChatRequest, opts ...CreateChatOption) (*ChatResponse, error) {
+func (s *GenaiService) CreateChat(ctx context.Context, req CreateChatRequest, opts ...CreateChatOption) (*ChatResponse, error) {
 	config := &genai.GenerateContentConfig{}
 	contents := make([]*genai.Content, 0, len(req.Messages))
 	for _, message := range req.Messages {
@@ -136,7 +125,7 @@ func (c *genaiChat) Create(ctx context.Context, req CreateChatRequest, opts ...C
 		}
 	}
 
-	resp, err := c.client.sdk.Models.GenerateContent(ctx, req.Model, contents, config)
+	resp, err := s.sdk.Models.GenerateContent(ctx, req.Model, contents, config)
 	if err != nil {
 		return nil, err
 	}
@@ -146,8 +135,12 @@ func (c *genaiChat) Create(ctx context.Context, req CreateChatRequest, opts ...C
 	return buildGenaiChatResponse(resp)
 }
 
-func (c *genaiChat) CreateStream(context.Context, CreateChatRequest, ...CreateStreamOption) (<-chan *ChatResponse, error) {
-	return nil, errors.New("genai chat stream is not implemented")
+func (s *GenaiService) CreateChatStream(context.Context, CreateChatRequest, ...CreateStreamOption) (<-chan *ChatResponse, error) {
+	return nil, errors.New("unimplemented")
+}
+
+func (s *GenaiService) CreateEmbedding(context.Context, CreateEmbeddingRequest) (*EmbeddingResponse, error) {
+	return nil, errors.New("unimplemented")
 }
 
 func buildGenaiSystemParts(parts []*MessagePart) ([]*genai.Part, error) {
@@ -346,10 +339,4 @@ func countModalities(details []*genai.ModalityTokenCount) modalityCounts {
 		}
 	}
 	return counts
-}
-
-type genaiEmbedding struct{}
-
-func (e *genaiEmbedding) Create(context.Context, CreateEmbeddingRequest) (*EmbeddingResponse, error) {
-	return nil, errors.New("genai embedding is not implemented")
 }

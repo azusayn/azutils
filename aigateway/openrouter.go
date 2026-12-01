@@ -9,48 +9,36 @@ import (
 	or "github.com/revrost/go-openrouter"
 )
 
-type OpenRouterClient struct {
-	Chat      ChatService
-	Embedding EmbeddingService
-
+type OpenRouterService struct {
 	sdk *or.Client
 }
 
-func NewOpenRouterClient(provider Provider) *OpenRouterClient {
-	client := &OpenRouterClient{
+func NewOpenRouterService(provider Provider) *OpenRouterService {
+	return &OpenRouterService{
 		sdk: or.NewClient(provider.GetAPIKey()),
 	}
-
-	client.Chat = &openRouterChat{client: client}
-	client.Embedding = &openRouterEmbedding{}
-
-	return client
 }
 
-type openRouterChat struct {
-	client *OpenRouterClient
-}
-
-func (c *openRouterChat) Create(ctx context.Context, req CreateChatRequest, opts ...CreateChatOption) (*ChatResponse, error) {
+func (s *OpenRouterService) CreateChat(ctx context.Context, req CreateChatRequest, opts ...CreateChatOption) (*ChatResponse, error) {
 	params, err := buildOpenRouterChatRequest(req, opts)
 	if err != nil {
 		return nil, err
 	}
 
-	resp, err := c.client.sdk.CreateChatCompletion(ctx, params)
+	resp, err := s.sdk.CreateChatCompletion(ctx, params)
 	if err != nil {
 		return nil, err
 	}
 	return buildOpenRouterChatResponse(resp)
 }
 
-func (c *openRouterChat) CreateStream(ctx context.Context, req CreateChatRequest, opts ...CreateStreamOption) (<-chan *ChatResponse, error) {
+func (s *OpenRouterService) CreateChatStream(ctx context.Context, req CreateChatRequest, opts ...CreateStreamOption) (<-chan *ChatResponse, error) {
 	params, err := buildOpenRouterStreamRequest(req, opts)
 	if err != nil {
 		return nil, err
 	}
 
-	stream, err := c.client.sdk.CreateChatCompletionStream(ctx, params)
+	stream, err := s.sdk.CreateChatCompletionStream(ctx, params)
 	if err != nil {
 		return nil, err
 	}
@@ -80,6 +68,10 @@ func (c *openRouterChat) CreateStream(ctx context.Context, req CreateChatRequest
 	}()
 
 	return respCh, nil
+}
+
+func (s *OpenRouterService) CreateEmbedding(context.Context, CreateEmbeddingRequest) (*EmbeddingResponse, error) {
+	return nil, errors.New("unimplemented")
 }
 
 func buildOpenRouterChatRequest(req CreateChatRequest, opts []CreateChatOption) (or.ChatCompletionRequest, error) {
@@ -396,10 +388,4 @@ func buildOpenRouterUsage(usage *or.Usage) *CompletionUsage {
 		},
 		TotalTokens: int64(usage.TotalTokens),
 	}
-}
-
-type openRouterEmbedding struct{}
-
-func (e *openRouterEmbedding) Create(context.Context, CreateEmbeddingRequest) (*EmbeddingResponse, error) {
-	return nil, errors.New("openrouter embedding is not implemented")
 }

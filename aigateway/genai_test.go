@@ -18,7 +18,7 @@ func TestGenai(t *testing.T) {
 		t.Skip("TEST_GENAI_API_KEY not set")
 	}
 
-	client, err := NewGenaiClient(ctx, NewOpenAICompatibleProvider(ProviderConfig{APIKey: apiKey}))
+	svc, err := NewGenaiService(ctx, NewOpenAICompatibleProvider(ProviderConfig{APIKey: apiKey}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestGenai(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(ctx, time.Second*20)
 	defer cancel()
-	resp, err := client.Chat.Create(ctx, CreateChatRequest{
+	resp, err := svc.CreateChat(ctx, CreateChatRequest{
 		Model: "gemma-4-26b-a4b-it",
 		Messages: []Message{
 			{Role: "system", Parts: []*MessagePart{{Text: &prompt}}},

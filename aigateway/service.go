@@ -63,17 +63,6 @@ func WithResponseFormat(schema json.RawMessage, localSchemaCheck bool) CreateCha
 	}
 }
 
-// WithMaxAttempts 设置最大请求次数，默认为 1.
-func WithMaxAttempts(maxAttempts int) CreateChatOption {
-	if maxAttempts < 1 {
-		maxAttempts = 1
-	}
-	return CreateChatOption{
-		Type:  CreateChatOptionTypeMaxAttempts,
-		Value: maxAttempts,
-	}
-}
-
 func WithTools(tools []Tool) CreateChatOption {
 	return CreateChatOption{
 		Type:  CreateChatOptionTypeTools,

@@ -3,7 +3,6 @@ package aigateway
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 
@@ -15,18 +14,6 @@ import (
 const (
 	maxEmbeddingBatchSize = 2048
 )
-
-func attempt(maxAttempts int, fn func() error) error {
-	var merr error
-	for range maxAttempts {
-		if err := fn(); err != nil {
-			merr = errors.Join(merr, err)
-			continue
-		}
-		return nil
-	}
-	return merr
-}
 
 type OpenAICompatileService struct {
 	sdk openai.Client
@@ -55,25 +42,16 @@ func (s *OpenAICompatileService) CreateChat(ctx context.Context, req CreateChatR
 		return nil, err
 	}
 
-	var resp *openai.ChatCompletion
-	createChatCompletion := func() error {
-		v, err := s.sdk.Chat.Completions.New(ctx, params.completionParams)
-		if err != nil {
-			return err
-		}
-		resp = v
-		if !params.checkSchema {
-			return nil
-		}
+	resp, err := s.sdk.Chat.Completions.New(ctx, params.completionParams)
+	if err != nil {
+		return nil, err
+	}
+	if params.checkSchema {
 		for _, choice := range resp.Choices {
 			if !responseMatchesSchema(choice.Message.Content, params.schema) {
-				return fmt.Errorf("response %q did not match schema: %q", choice.Message.Content, params.schema.raw)
+				return nil, fmt.Errorf("response %q did not match schema: %q", choice.Message.Content, params.schema.raw)
 			}
 		}
-		return nil
-	}
-	if err := attempt(params.attempts, createChatCompletion); err != nil {
-		return nil, err
 	}
 	if resp == nil {
 		return nil, fmt.Errorf("chat completion response is nil")

@@ -7,7 +7,7 @@ import (
 
 type Service interface {
 	CreateChat(ctx context.Context, req CreateChatRequest, opts ...CreateChatOption) (*ChatResponse, error)
-	CreateChatStream(ctx context.Context, req CreateChatRequest, opts ...CreateStreamOption) (<-chan *ChatResponse, error)
+	CreateChatStream(ctx context.Context, req CreateChatRequest, opts ...CreateChatOption) (<-chan *ChatResponse, error)
 	CreateEmbedding(ctx context.Context, req CreateEmbeddingRequest) (*EmbeddingResponse, error)
 }
 
@@ -37,7 +37,6 @@ type CreateChatOptionType string
 
 const (
 	CreateChatOptionTypeResponseFormat CreateChatOptionType = "response_format"
-	CreateChatOptionTypeMaxAttempts    CreateChatOptionType = "max_attempts"
 	CreateChatOptionTypeTools          CreateChatOptionType = "tools"
 	CreateChatOptionTypeTemperature    CreateChatOptionType = "temperature"
 	CreateChatOptionTypeMaxTokens      CreateChatOptionType = "max_tokens"
@@ -80,56 +79,6 @@ func WithTemperature(temperature float64) CreateChatOption {
 func WithMaxTokens(maxTokens int) CreateChatOption {
 	return CreateChatOption{
 		Type:  CreateChatOptionTypeMaxTokens,
-		Value: maxTokens,
-	}
-}
-
-type CreateStreamOptionType string
-
-const (
-	CreateStreamOptionTypeResponseFormat CreateStreamOptionType = "response_format"
-	CreateStreamOptionTypeTools          CreateStreamOptionType = "tools"
-	CreateStreamOptionTypeTemperature    CreateStreamOptionType = "temperature"
-	CreateStreamOptionTypeMaxTokens      CreateStreamOptionType = "max_tokens"
-)
-
-type CreateStreamOption struct {
-	Type  CreateStreamOptionType
-	Value any
-}
-
-type StreamResponseFormat struct {
-	Schema json.RawMessage
-	Strict bool
-}
-
-func WithStreamResponseFormat(schema json.RawMessage, strict bool) CreateStreamOption {
-	return CreateStreamOption{
-		Type: CreateStreamOptionTypeResponseFormat,
-		Value: &StreamResponseFormat{
-			Schema: schema,
-			Strict: strict,
-		},
-	}
-}
-
-func WithStreamTools(tools []Tool) CreateStreamOption {
-	return CreateStreamOption{
-		Type:  CreateStreamOptionTypeTools,
-		Value: tools,
-	}
-}
-
-func WithStreamTemperature(temperature float64) CreateStreamOption {
-	return CreateStreamOption{
-		Type:  CreateStreamOptionTypeTemperature,
-		Value: temperature,
-	}
-}
-
-func WithStreamMaxTokens(maxTokens int) CreateStreamOption {
-	return CreateStreamOption{
-		Type:  CreateStreamOptionTypeMaxTokens,
 		Value: maxTokens,
 	}
 }

@@ -96,7 +96,7 @@ func (c *Client) CreateChat(ctx context.Context, req CreateChatRequest, opts ...
 	return resp, nil
 }
 
-func (c *Client) CreateChatStream(ctx context.Context, req CreateChatRequest, onResponse func(*ChatResponse) error, opts ...CreateStreamOption) error {
+func (c *Client) CreateChatStream(ctx context.Context, req CreateChatRequest, onResponse func(*ChatResponse) error, opts ...CreateChatOption) error {
 	stream, err := c.service.CreateChatStream(ctx, req, opts...)
 	if err != nil {
 		return err

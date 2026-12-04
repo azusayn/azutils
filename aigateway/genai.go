@@ -135,7 +135,7 @@ func (s *GenaiService) CreateChat(ctx context.Context, req CreateChatRequest, op
 	return buildGenaiChatResponse(resp)
 }
 
-func (s *GenaiService) CreateChatStream(context.Context, CreateChatRequest, ...CreateStreamOption) (<-chan *ChatResponse, error) {
+func (s *GenaiService) CreateChatStream(context.Context, CreateChatRequest, ...CreateChatOption) (<-chan *ChatResponse, error) {
 	return nil, errors.New("unimplemented")
 }
 

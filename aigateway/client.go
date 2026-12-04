@@ -22,9 +22,8 @@ const (
 type OperationType string
 
 const (
-	OperationTypeChat       OperationType = "chat"
-	OperationTypeChatStream OperationType = "chat_stream"
-	OperationTypeEmbedding  OperationType = "embedding"
+	OperationTypeChat      OperationType = "chat"
+	OperationTypeEmbedding OperationType = "embedding"
 )
 
 type Client struct {
@@ -108,7 +107,7 @@ func (c *Client) CreateChatStream(ctx context.Context, req CreateChatRequest, on
 	)
 
 	createChatStream := func(ctx context.Context, setAttribute telemetry.SetSpanAttributeFunc) error {
-		setAttribute(AttributeKeyOperationName, string(OperationTypeChatStream))
+		setAttribute(AttributeKeyOperationName, string(OperationTypeChat))
 		defer func() {
 			setAttribute(AttributeKeyResponseModel, responseModel)
 			setUsageAttributes(setAttribute, &usage)

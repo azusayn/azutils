@@ -15,16 +15,16 @@ const (
 	maxEmbeddingBatchSize = 2048
 )
 
-type OpenAICompatileService struct {
+type OpenAICompatibleService struct {
 	sdk openai.Client
 }
 
-func NewOpenAICompatileService(provider Provider) *OpenAICompatileService {
+func NewOpenAICompatileService(provider Provider) *OpenAICompatibleService {
 	opts := []option.RequestOption{option.WithAPIKey(provider.GetAPIKey())}
 	if baseURL := provider.GetBaseURL(); baseURL != "" {
 		opts = append(opts, option.WithBaseURL(baseURL))
 	}
-	return &OpenAICompatileService{
+	return &OpenAICompatibleService{
 		sdk: openai.NewClient(opts...),
 	}
 }
@@ -36,7 +36,7 @@ type openaiChatParams struct {
 	checkSchema      bool
 }
 
-func (s *OpenAICompatileService) CreateChat(ctx context.Context, req CreateChatRequest, opts ...CreateChatOption) (*ChatResponse, error) {
+func (s *OpenAICompatibleService) CreateChat(ctx context.Context, req CreateChatRequest, opts ...CreateChatOption) (*ChatResponse, error) {
 	params, err := buildChatParams(req, opts)
 	if err != nil {
 		return nil, err
@@ -75,7 +75,7 @@ func (s *OpenAICompatileService) CreateChat(ctx context.Context, req CreateChatR
 	}, nil
 }
 
-func (s *OpenAICompatileService) CreateChatStream(ctx context.Context, req CreateChatRequest, opts ...CreateStreamOption) (<-chan *ChatResponse, error) {
+func (s *OpenAICompatibleService) CreateChatStream(ctx context.Context, req CreateChatRequest, opts ...CreateStreamOption) (<-chan *ChatResponse, error) {
 	params, err := buildStreamParams(req, opts)
 	if err != nil {
 		return nil, err
@@ -442,7 +442,7 @@ func buildChatUsage(usage openai.CompletionUsage, present bool) *CompletionUsage
 	}
 }
 
-func (s *OpenAICompatileService) CreateEmbedding(ctx context.Context, req CreateEmbeddingRequest) (*EmbeddingResponse, error) {
+func (s *OpenAICompatibleService) CreateEmbedding(ctx context.Context, req CreateEmbeddingRequest) (*EmbeddingResponse, error) {
 	texts := req.Input
 	if len(texts) == 0 {
 		return nil, nil

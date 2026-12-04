@@ -22,7 +22,7 @@ const (
 type OperationType string
 
 const (
-	OperationNameChat       OperationType = "chat"
+	OperationTypeChat       OperationType = "chat"
 	OperationTypeChatStream OperationType = "chat_stream"
 	OperationTypeEmbedding  OperationType = "embedding"
 )
@@ -79,7 +79,7 @@ func (c *Client) CreateChat(ctx context.Context, req CreateChatRequest, opts ...
 	}
 
 	if err := c.tracer.WithSpan(ctx, "aigateway.CreateChat", func(ctx context.Context, setAttribute telemetry.SetSpanAttributeFunc) error {
-		setAttribute(AttributeKeyOperationName, string(OperationNameChat))
+		setAttribute(AttributeKeyOperationName, string(OperationTypeChat))
 
 		if err := attempt(ctx, c.maxAttempts, createChat); err != nil {
 			return err
